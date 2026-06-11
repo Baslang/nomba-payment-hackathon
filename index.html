@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nomba Payment Test</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 50px auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 { color: #333; margin-bottom: 10px; text-align: center; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 30px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; color: #333; font-weight: 600; }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        input:focus, select:focus { outline: none; border-color: #667eea; }
+        button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover { transform: translateY(-2px); }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            display: none;
+        }
+        .result.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+            display: block;
+        }
+        .result.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            display: block;
+        }
+        .result.loading {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+            display: block;
+        }
+        .checkout-link {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f4f4f4;
+            border-radius: 8px;
+            word-break: break-all;
+            display: none;
+        }
+        .checkout-link.show { display: block; }
+        .order-ref { font-weight: bold; color: #667eea; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>💳 Nomba Payment Test</h1>
+        <p class="subtitle">Test payment - NO LOGIN REQUIRED</p>
+        
+        <form id="paymentForm">
+            <div class="form-group">
+                <label>Product / Service</label>
+                <input type="text" id="productName" value="Premium Subscription" required>
+            </div>
+            
+            <div class="form-group">
+                <label>Amount (₦ NGN)</label>
+                <input type="number" id="amount" value="5000" required min="100">
+            </div>
+            
+            <div class="form-group">
+                <label>Customer Email</label>
+                <input type="email" id="email" value="customer@test.com" required>
+            </div>
+            
+            <button type="submit" id="payBtn">Proceed to Payment →</button>
+        </form>
+        
+        <div id="result" class="result"></div>
+        <div id="checkoutLink" class="checkout-link"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000';
+        
+        document.getElementById('paymentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const amount = document.getElementById('amount').value;
+            const email = document.getElementById('email').value;
+            const productName = document.getElementById('productName').value;
+            const orderReference = `ORD_${Date.now()}_${Math.random().toString(36).substr(2, 8)}`;
+            
+            const resultDiv = document.getElementById('result');
+            const checkoutDiv = document.getElementById('checkoutLink');
+            const payBtn = document.getElementById('payBtn');
+            
+            resultDiv.className = 'result loading';
+            resultDiv.innerHTML = '⏳ Creating payment order...';
+            checkoutDiv.classList.remove('show');
+            payBtn.disabled = true;
+            
+            try {
+                const response = await fetch(`${API_URL}/create-order`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        amount: amount,
+                        orderReference: orderReference,
+                        customerEmail: email,
+                        productName: productName
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `
+                        ✅ Order created!<br>
+                        Reference: <strong class="order-ref">${orderReference}</strong><br>
+                        Amount: ₦${amount}
+                    `;
+                    
+                    checkoutDiv.innerHTML = `
+                        <strong>🔗 Click to Pay:</strong><br>
+                        <a href="${data.checkoutLink}" target="_blank">${data.checkoutLink}</a>
+                        <br><br>
+                        <button onclick="window.open('${data.checkoutLink}', '_blank')" style="background:#28a745; color:white; border:none; padding:10px 20px; border-radius:5px; cursor:pointer;">
+                            🚀 Open Payment Page
+                        </button>
+                    `;
+                    checkoutDiv.classList.add('show');
+                } else {
+                    throw new Error(data.error || 'Failed to create order');
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `❌ Error: ${error.message}<br><br>Make sure server is running: npm run dev`;
+            } finally {
+                payBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
